@@ -62,15 +62,26 @@ internal static class ByteOperations
         return result;
     }
 
-    public static void WriteWord(
-        byte[] destination,
-        int offset,
-        int wordBytes,
-        ulong value)
+    public static void WriteWord(byte[] destination, int offset, int wordBytes, ulong value)
     {
         for (int i = 0; i < wordBytes; i++)
         {
             destination[offset + i] = (byte)(value >> (8 * i));
         }
+    }
+
+    public static void ValidateBlockAndKey(byte[] block, byte[] key, int expectedBlockSize)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+        ArgumentNullException.ThrowIfNull(key);
+        if (block.Length != expectedBlockSize)
+            throw new ArgumentException(
+                $"Block must contain exactly {expectedBlockSize} bytes.",
+                nameof(block));
+
+        if (key.Length > 255)
+            throw new ArgumentException(
+                "Key cannot exceed 255 bytes.",
+                nameof(key));
     }
 }

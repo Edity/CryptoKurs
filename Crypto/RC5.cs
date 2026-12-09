@@ -31,7 +31,7 @@ public sealed class RC5 : ISymmetricBlockCipher
 
     public byte[] EncryptBlock(byte[] block, byte[] key)
     {
-        ValidateInputs(block, key);
+        ByteOperations.ValidateBlockAndKey(block, key, BlockSize);
 
         ulong[] s = KeyExpansion.Expand(
             key,
@@ -71,7 +71,7 @@ public sealed class RC5 : ISymmetricBlockCipher
 
     public byte[] DecryptBlock(byte[] block, byte[] key)
     {
-        ValidateInputs(block, key);
+        ByteOperations.ValidateBlockAndKey(block, key, BlockSize);
 
         ulong[] s = KeyExpansion.Expand(
             key,
@@ -107,23 +107,5 @@ public sealed class RC5 : ISymmetricBlockCipher
         ByteOperations.WriteWord(result, _wordBytes, _wordBytes, b);
 
         return result;
-    }
-
-    private void ValidateInputs(byte[] block, byte[] key)
-    {
-        ArgumentNullException.ThrowIfNull(block);
-        ArgumentNullException.ThrowIfNull(key);
-
-        if (block.Length != BlockSize)
-            throw new ArgumentException(
-                $"Block must contain exactly {BlockSize} bytes.",
-                nameof(block)
-            );
-
-        if (key.Length > 255)
-            throw new ArgumentException(
-                "Key cannot exceed 255 bytes.",
-                nameof(key)
-            );
     }
 }
