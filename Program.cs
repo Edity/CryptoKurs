@@ -60,3 +60,58 @@ Console.WriteLine(Convert.ToHexString(ciphertext1));
 Console.WriteLine(Convert.ToHexString(decrypted1));
 Console.WriteLine($"Test vector: {ciphertext1.SequenceEqual(expectedCiphertext1)}");
 Console.WriteLine($"Round trip:  {plaintext1.SequenceEqual(decrypted1)}");
+
+byte[] key2 = new byte[16];
+byte[] data2 = System.Text.Encoding.UTF8.GetBytes(
+    "Hello! This is a test of RC5 and RC6 encryption.");
+
+var algorithms = new ISymmetricBlockCipher[]
+{
+    new RC5(),
+    new RC6()
+};
+
+var modes = new[]
+{
+    CipherMode.ECB,
+    CipherMode.CBC,
+    CipherMode.CFB,
+    CipherMode.OFB,
+    CipherMode.CTR
+};
+
+var paddings = new[]
+{
+    PaddingMode.Zeros,
+    PaddingMode.ANSIX923,
+    PaddingMode.PKCS7,
+    PaddingMode.ISO10126
+};
+
+foreach (var algorithm in algorithms)
+{
+    foreach (var mode in modes)
+    {
+        foreach (var padding in paddings)
+        {
+            byte[] iv = new byte[algorithm.BlockSize];
+
+            var encryptor = new CipherContext(
+                algorithm, key2, mode, padding, iv);
+
+            byte[] encrypted2 = encryptor.Encrypt(data2);
+
+            var decryptor = new CipherContext(
+                algorithm, key2, mode, padding, iv);
+
+            byte[] decrypted2 = decryptor.Decrypt(encrypted2);
+
+            bool success2 = data2.SequenceEqual(decrypted2);
+
+            Console.WriteLine(
+                $"{algorithm.GetType().Name,-5} | " +
+                $"{mode,-4} | {padding,-9} | " +
+                $"{(success2 ? "OK" : "FAILED")}");
+        }
+    }
+}

@@ -84,4 +84,23 @@ internal static class ByteOperations
                 "Key cannot exceed 255 bytes.",
                 nameof(key));
     }
+
+    public static byte[] Xor(byte[] a, byte[] b)
+    {
+        ArgumentNullException.ThrowIfNull(a);
+        ArgumentNullException.ThrowIfNull(b);
+
+        if (a.Length != b.Length)
+            throw new ArgumentException(
+                "Arrays must have the same length.");
+
+        byte[] result = new byte[a.Length];
+
+        for (int i = 0; i < a.Length; i++)
+        {
+            result[i] = (byte)(a[i] ^ b[i]);
+        }
+
+        return result;
+    }
 }
