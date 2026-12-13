@@ -1,5 +1,26 @@
-
 namespace Crypto;
 
-    public enum CipherMode { ECB, CBC, PCBC, CFB, OFB, CTR, RandomDelta }
-    public enum PaddingMode { Zeros, ANSIX923, PKCS7, ISO10126 }
+public enum CipherAlgorithm : byte
+{
+    RC5 = 1,
+    RC6 = 2
+}
+
+public enum CipherMode : byte
+{
+    ECB = 0,
+    CBC = 1,
+    CFB = 2,
+    OFB = 3,
+    CTR = 4,
+    PCBC = 5,
+    RandomDelta = 6
+}
+
+public enum PaddingMode : byte
+{
+    Zeros = 0,
+    ANSIX923 = 1,
+    PKCS7 = 2,
+    ISO10126 = 3
+}
