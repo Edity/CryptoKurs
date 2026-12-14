@@ -1,44 +1,20 @@
-﻿using Crypto;
-using System.Security.Cryptography;
-using System.Text;
+﻿var builder = WebApplication.CreateBuilder(args);
 
-string originalPath = "TestFiles/original.txt";
-string encryptedPath = "TestFiles/encrypted.bin";
-string decryptedPath = "TestFiles/decrypted.txt";
+// Регистрируем сервисы ДО Build().
+builder.Services.AddControllers();
+builder.Services.AddSingleton<Server.UserStore>();
+builder.Services.AddSingleton<Server.PasswordHasher>();
 
-byte[] key = RandomNumberGenerator.GetBytes(16);
+// Собираем приложение.
+var app = builder.Build();
 
-ISymmetricBlockCipher cipher = new RC5(32);
+// Настраиваем маршруты.
+app.MapControllers();
 
-var context = new CipherContext(
-    cipher,
-    key,
-    Crypto.CipherMode.CBC,
-    Crypto.PaddingMode.PKCS7
-);
+app.MapGet("/", () => Results.Ok(new
+{
+    message = "Kursach API is running"
+}));
 
-await EncryptedFile.EncryptToFileAsync(
-    originalPath,
-    encryptedPath,
-    context,
-    CipherAlgorithm.RC5,
-    32,
-    12
-);
-
-Console.WriteLine("File encrypted.");
-
-await EncryptedFile.DecryptToFileAsync(
-    encryptedPath,
-    decryptedPath,
-    key
-);
-
-Console.WriteLine("File decrypted.");
-
-byte[] original = await File.ReadAllBytesAsync(originalPath);
-byte[] decrypted = await File.ReadAllBytesAsync(decryptedPath);
-
-bool result = original.SequenceEqual(decrypted);
-
-Console.WriteLine($"Files match: {result}");
+// Запускаем сервер.
+app.Run();

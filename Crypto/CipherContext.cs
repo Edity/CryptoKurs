@@ -103,64 +103,53 @@ public sealed class CipherContext
         return output.ToArray();
     }
 
-    public async Task EncryptAsync(
-        Stream input,
-        Stream output,
-        CancellationToken cancellationToken = default)
+
+public async Task EncryptAsync(
+    Stream input,
+    Stream output,
+    CancellationToken cancellationToken = default)
+{
+    ArgumentNullException.ThrowIfNull(input);
+    ArgumentNullException.ThrowIfNull(output);
+
+    if (!input.CanRead)
+        throw new ArgumentException("Input stream is not readable.");
+
+    if (!output.CanWrite)
+        throw new ArgumentException("Output stream is not writable.");
+
+    ResetState();
+
+    int blockSize = _cipher.BlockSize;
+    byte[] buffer = new byte[blockSize];
+
+    while (true)
     {
-        ArgumentNullException.ThrowIfNull(input);
-        ArgumentNullException.ThrowIfNull(output);
+        int count = await ReadSegmentAsync(
+            input, buffer, cancellationToken);
 
-        if (!input.CanRead)
-            throw new ArgumentException("Input stream is not readable.");
-
-        if (!output.CanWrite)
-            throw new ArgumentException("Output stream is not writable.");
-
-        ResetState();
-
-        int blockSize = _cipher.BlockSize;
-        byte[] buffer = new byte[blockSize];
-
-        bool isBlockMode = IsBlockMode();
-
-        while (true)
+        if (count < blockSize)
         {
-            int count = await ReadSegmentAsync(
-                input, buffer, cancellationToken);
+            byte[] padded = ApplyPadding(buffer, count);
 
-            if (isBlockMode)
-            {
-                if (count < blockSize)
-                {
-                    byte[] padded = ApplyPadding(buffer, count);
-                    byte[] encrypted = ProcessBlock(padded, blockSize, true);
+            byte[] encrypted = ProcessBlock(
+                padded, blockSize, true);
 
-                    await output.WriteAsync(
-                        encrypted, cancellationToken);
+            await output.WriteAsync(
+                encrypted, cancellationToken);
 
-                    break;
-                }
-
-                byte[] result = ProcessBlock(buffer, blockSize, true);
-
-                await output.WriteAsync(result, cancellationToken);
-
-                if (count < blockSize)
-                    break;
-            }
-            else
-            {
-                if (count == 0)
-                    break;
-
-                byte[] result = ProcessBlock(buffer, count, true);
-
-                await output.WriteAsync(result, cancellationToken);
-            }
+            break;
         }
-    }
 
+        byte[] result = ProcessBlock(
+            buffer, blockSize, true);
+
+        await output.WriteAsync(
+            result, cancellationToken);
+    }
+}
+
+ 
     public async Task DecryptAsync(
         Stream input,
         Stream output,
@@ -180,70 +169,42 @@ public sealed class CipherContext
         int blockSize = _cipher.BlockSize;
         byte[] buffer = new byte[blockSize];
 
-        if (IsBlockMode())
+        byte[]? pendingBlock = null;
+
+        while (true)
         {
-            byte[]? pendingBlock = null;
+            int count = await ReadSegmentAsync(
+                input, buffer, cancellationToken);
 
-            while (true)
+            if (count == 0)
+                break;
+
+            if (count != blockSize)
+                throw new InvalidDataException(
+                    "Ciphertext length must be a multiple of the block size.");
+
+            if (pendingBlock is not null)
             {
-                int count = await ReadSegmentAsync(
-                    input, buffer, cancellationToken);
-
-                if (count == 0)
-                    break;
-
-                if (count != blockSize)
-                    throw new ArgumentException(
-                        "Ciphertext length must be a multiple of the block size.");
-
-                if (pendingBlock is not null)
-                {
-                    byte[] decrypted = ProcessBlock(
-                        pendingBlock, blockSize, false);
-
-                    await output.WriteAsync(
-                        decrypted, cancellationToken);
-                }
-
-                pendingBlock = (byte[])buffer.Clone();
-            }
-
-            if (pendingBlock is null)
-                throw new ArgumentException("Ciphertext is empty.");
-
-            byte[] lastBlock = ProcessBlock(
-                pendingBlock, blockSize, false);
-
-            byte[] unpadded = RemovePadding(lastBlock);
-
-            await output.WriteAsync(
-                unpadded, cancellationToken);
-        }
-        else
-        {
-            while (true)
-            {
-                int count = await ReadSegmentAsync(
-                    input, buffer, cancellationToken);
-
-                if (count == 0)
-                    break;
-
                 byte[] decrypted = ProcessBlock(
-                    buffer, count, false);
+                    pendingBlock, blockSize, false);
 
                 await output.WriteAsync(
                     decrypted, cancellationToken);
             }
-        }
-    }
 
-    private bool IsBlockMode()
-    {
-        return _mode is
-            CipherMode.ECB or
-            CipherMode.CBC or
-            CipherMode.PCBC;
+            pendingBlock = (byte[])buffer.Clone();
+        }
+
+        if (pendingBlock is null)
+            throw new InvalidDataException("Ciphertext is empty.");
+
+        byte[] lastBlock = ProcessBlock(
+            pendingBlock, blockSize, false);
+
+        byte[] unpadded = RemovePadding(lastBlock);
+
+        await output.WriteAsync(
+            unpadded, cancellationToken);
     }
 
     private static async Task<int> ReadSegmentAsync(
@@ -278,9 +239,8 @@ public sealed class CipherContext
         if (count < 0 || count > blockSize)
             throw new ArgumentOutOfRangeException(nameof(count));
 
-        if (IsBlockMode() && count != blockSize)
+        if (count != blockSize)
             throw new ArgumentException("Invalid block length.");
-
         byte[] block = new byte[count];
         Array.Copy(input, block, count);
 
