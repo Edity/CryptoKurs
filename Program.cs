@@ -16,8 +16,7 @@ builder.Services.AddSingleton<Server.FileStorageService>();
 
 var jwtSettings = new JwtSettings
 {
-    SecretKey = builder.Configuration["Jwt:SecretKey"]
-        ?? throw new InvalidOperationException("JWT secret is missing."),
+    SecretKey = SecretKeyProvider.GetOrCreateSecretKey(),
 
     Issuer = builder.Configuration["Jwt:Issuer"] ?? "KursachServer",
 
