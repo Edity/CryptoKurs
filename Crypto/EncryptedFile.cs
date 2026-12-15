@@ -11,6 +11,7 @@ public static class EncryptedFile
         int wordSize,
         int rounds,
         byte[] authenticationKey,
+        byte[] salt,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -20,6 +21,15 @@ public static class EncryptedFile
             throw new ArgumentException(
                 "Authentication key must contain at least 16 bytes.",
                 nameof(authenticationKey));
+
+        ArgumentNullException.ThrowIfNull(salt);
+
+        if (salt.Length != PasswordKeyDerivation.SaltSize)
+        {
+            throw new ArgumentException(
+                "Invalid salt size.",
+                nameof(salt));
+        }
 
         var fileInfo = new FileInfo(inputPath);
 
@@ -35,6 +45,7 @@ public static class EncryptedFile
             Mode = context.Mode,
             Padding = context.Padding,
             IV = context.IV,
+            Salt = salt,
             OriginalSize = (ulong)fileInfo.Length
         };
 
@@ -79,15 +90,14 @@ public static class EncryptedFile
     }
 
 
+
     public static async Task DecryptToFileAsync(
         string encryptedPath,
         string outputPath,
-        byte[] masterKey,
+        string password,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(masterKey);
-
-        var keys = FileAuthenticator.DeriveKeys(masterKey);
+        ArgumentException.ThrowIfNullOrWhiteSpace(password);
 
         await using var input = new FileStream(
             encryptedPath,
@@ -114,6 +124,20 @@ public static class EncryptedFile
 
         input.Position = 0;
 
+        EncryptedFileHeader header =
+            EncryptedFileHeader.ReadFrom(input);
+
+        byte[] masterKey = PasswordKeyDerivation.DeriveMasterKey(
+            password,
+            header.Salt);
+
+        var keys = FileAuthenticator.DeriveKeys(masterKey);
+
+        System.Security.Cryptography.CryptographicOperations
+            .ZeroMemory(masterKey);
+
+        input.Position = 0;
+
         byte[] actualHash = await FileAuthenticator.ComputeHashAsync(
             input,
             authenticatedLength,
@@ -129,8 +153,7 @@ public static class EncryptedFile
 
         input.Position = 0;
 
-        EncryptedFileHeader header =
-            EncryptedFileHeader.ReadFrom(input);
+        header = EncryptedFileHeader.ReadFrom(input);
 
         CipherContext context = CipherFactory.CreateContext(
             header,
@@ -138,8 +161,11 @@ public static class EncryptedFile
 
         long ciphertextLength = authenticatedLength - input.Position;
 
-        if (ciphertextLength < 0)
+        if (ciphertextLength <= 0 ||
+            ciphertextLength % context.BlockSize != 0)
+        {
             throw new InvalidDataException("Invalid encrypted file.");
+        }
 
         await using var ciphertext = new LimitedReadStream(
             input,

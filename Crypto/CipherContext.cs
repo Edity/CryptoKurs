@@ -48,7 +48,7 @@ public sealed class CipherContext
 
         if (mode == CipherMode.ECB)
         {
-            _iv = new byte[cipher.BlockSize];
+             _iv = Array.Empty<byte>();
         }
         else if (iv is null)
         {

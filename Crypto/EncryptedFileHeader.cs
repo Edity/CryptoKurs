@@ -22,6 +22,8 @@ public class EncryptedFileHeader
 
     public byte[] IV { get; set; } = Array.Empty<byte>();
 
+    public byte[] Salt { get; set; } = Array.Empty<byte>();
+
     public ulong OriginalSize { get; set; }
     public static byte[] Create()
     {
@@ -87,6 +89,11 @@ public class EncryptedFileHeader
         {
             throw new ArgumentException("Invalid IV size.");
         }
+
+        if (Salt == null || Salt.Length != PasswordKeyDerivation.SaltSize)
+        {
+            throw new ArgumentException("Invalid salt size.");
+        }
     }
     public byte[] ToBytes()
     {
@@ -104,6 +111,8 @@ public class EncryptedFileHeader
         writer.Write((byte)Padding);
         writer.Write((byte)IV.Length);
         writer.Write(IV);
+        writer.Write((byte)Salt.Length);
+        writer.Write(Salt); 
         writer.Write(OriginalSize);
 
         return stream.ToArray();
@@ -170,8 +179,17 @@ public class EncryptedFileHeader
         if (header.IV.Length != ivLength)
             throw new EndOfStreamException("Incomplete IV.");
 
-        header.OriginalSize = reader.ReadUInt64();
+        int saltLength = reader.ReadByte();
 
+        if (saltLength != PasswordKeyDerivation.SaltSize)
+            throw new InvalidDataException("Invalid salt length.");
+
+        header.Salt = reader.ReadBytes(saltLength);
+
+        if (header.Salt.Length != saltLength)
+            throw new EndOfStreamException("Incomplete salt.");
+
+        header.OriginalSize = reader.ReadUInt64();
         try
         {
             header.Validate();
