@@ -2,6 +2,7 @@ TGBot/config.json
 logs/
 bin/
 obj/
+Storage/
 /packages/
 riderModule.iml
 /_ReSharper.Caches/
