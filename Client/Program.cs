@@ -180,18 +180,18 @@ static async Task ShowFilesMenuAsync(
 
                 Console.WriteLine();
                 Console.WriteLine("Выберите алгоритм шифрования:");
-                Console.WriteLine("1. RC5");
+                Console.WriteLine("1. MacGuffin");
                 Console.WriteLine("2. RC6");
                 Console.Write("Ваш выбор: ");
 
                 string algorithmChoice = Console.ReadLine() ?? "";
 
-                Crypto.CipherAlgorithm algorithm = Crypto.CipherAlgorithm.RC6;
+                Crypto.CipherAlgorithm algorithm = Crypto.CipherAlgorithm.MacGuffin;
 
                 switch (algorithmChoice)
                 {
                     case "1":
-                        algorithm = Crypto.CipherAlgorithm.RC5;
+                        algorithm = Crypto.CipherAlgorithm.MacGuffin;
                         break;
 
                     case "2":
@@ -203,41 +203,17 @@ static async Task ShowFilesMenuAsync(
                         break;
                 }
 
-                if (algorithmChoice != "1" && algorithmChoice != "2")
+                if (algorithmChoice is not ("1" or "2"))
                     break;
                 
-                int wordSize = 32;
+                int wordSize = algorithm == Crypto.CipherAlgorithm.MacGuffin
+                    ? 16
+                    : 32;
 
-                if (algorithm == Crypto.CipherAlgorithm.RC5)
-                {
-                    Console.WriteLine();
-                    Console.WriteLine("Выберите размер слова RC5:");
-                    Console.WriteLine("1. 16 бит");
-                    Console.WriteLine("2. 32 бита");
-                    Console.WriteLine("3. 64 бита");
-                    Console.Write("Ваш выбор: ");
+                int rounds = algorithm == Crypto.CipherAlgorithm.MacGuffin
+                    ? 32
+                    : 20;
 
-                    string wordSizeChoice = Console.ReadLine() ?? "";
-
-                    switch (wordSizeChoice)
-                    {
-                        case "1":
-                            wordSize = 16;
-                            break;
-                        case "2":
-                            wordSize = 32;
-                            break;
-                        case "3":
-                            wordSize = 64;
-                            break;
-                        default:
-                            Console.WriteLine("Неизвестный размер слова.");
-                            break;
-                    }
-
-                    if (wordSizeChoice is not ("1" or "2" or "3"))
-                        break;
-                }
                 Console.WriteLine();
                 Console.WriteLine("Выберите режим шифрования:");
                 Console.WriteLine("1. ECB");
@@ -323,7 +299,7 @@ static async Task ShowFilesMenuAsync(
                     password,
                     algorithm,
                     wordSize,
-                    20,
+                    rounds,
                     mode,
                     padding);
 

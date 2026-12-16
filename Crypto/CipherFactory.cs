@@ -11,11 +11,11 @@ public static class CipherFactory
 
         return header.Algorithm switch
         {
-            CipherAlgorithm.RC5 =>
-                new RC5(header.WordSize, header.Rounds),
-
             CipherAlgorithm.RC6 =>
                 new RC6(header.Rounds),
+
+            CipherAlgorithm.MacGuffin =>
+                new MacGuffin(),
 
             _ => throw new NotSupportedException(
                 "Unsupported encryption algorithm.")
@@ -29,9 +29,13 @@ public static class CipherFactory
 
         ISymmetricBlockCipher cipher = CreateCipher(header);
 
+        byte[] cipherKey = CipherKeyDerivation.DeriveCipherKey(
+            header.Algorithm,
+            key);
+
         return new CipherContext(
             cipher,
-            key,
+            cipherKey,
             header.Mode,
             header.Padding,
             header.IV

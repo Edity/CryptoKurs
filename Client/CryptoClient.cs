@@ -19,18 +19,22 @@ public class CryptoClient
 
         ISymmetricBlockCipher cipher = algorithm switch
         {
-            CipherAlgorithm.RC5 => new RC5(wordSize, rounds),
             CipherAlgorithm.RC6 => new RC6(rounds),
+            CipherAlgorithm.MacGuffin => new MacGuffin(),
             _ => throw new NotSupportedException(
                 "Unsupported encryption algorithm.")
         };
 
+        byte[] cipherKey = CipherKeyDerivation.DeriveCipherKey(
+            algorithm,
+            keys.EncryptionKey);
+
         var context = new CipherContext(
             cipher,
-            keys.EncryptionKey,
+            cipherKey,
             mode,
             padding);
-
+        
         await EncryptedFile.EncryptToFileAsync(
             inputPath,
             encryptedPath,

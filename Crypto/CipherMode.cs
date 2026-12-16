@@ -2,8 +2,8 @@ namespace Crypto;
 
 public enum CipherAlgorithm : byte
 {
-    RC5 = 1,
-    RC6 = 2
+    RC6 = 2,
+    MacGuffin = 3
 }
 
 public enum CipherMode : byte

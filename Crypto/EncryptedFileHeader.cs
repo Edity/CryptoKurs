@@ -64,12 +64,6 @@ public class EncryptedFileHeader
         if (Rounds <= 0 || Rounds > 255)
             throw new ArgumentException("Invalid number of rounds.");
 
-        if (Algorithm == CipherAlgorithm.RC5 &&
-            WordSize != 16 && WordSize != 32 && WordSize != 64)
-        {
-            throw new ArgumentException(
-                "RC5 word size must be 16, 32 or 64.");
-        }
 
         if (Algorithm == CipherAlgorithm.RC6 && WordSize != 32)
         {
@@ -77,9 +71,19 @@ public class EncryptedFileHeader
                 "RC6 word size must be 32.");
         }
 
-        int blockSize = Algorithm == CipherAlgorithm.RC5
-            ? WordSize / 4
-            : 16;
+        if (Algorithm == CipherAlgorithm.MacGuffin &&
+            (WordSize != 16 || Rounds != 32))
+        {
+            throw new ArgumentException(
+                "MacGuffin requires a word size of 16 and exactly 32 rounds.");
+        }
+
+        int blockSize = Algorithm switch
+        {
+            CipherAlgorithm.RC6 => 16,
+            CipherAlgorithm.MacGuffin => 8,
+            _ => throw new ArgumentException("Unsupported algorithm.")
+        };
 
         int expectedIvSize = Mode == CipherMode.ECB
             ? 0
@@ -157,14 +161,14 @@ public class EncryptedFileHeader
 
         int blockSize = header.Algorithm switch
         {
-            CipherAlgorithm.RC5 when
-                header.WordSize == 16 ||
-                header.WordSize == 32 ||
-                header.WordSize == 64 => header.WordSize / 4,
-
             CipherAlgorithm.RC6 when header.WordSize == 32 => 16,
 
-            _ => throw new InvalidDataException("Invalid algorithm parameters.")
+            CipherAlgorithm.MacGuffin when
+                header.WordSize == 16 &&
+                header.Rounds == 32 => 8,
+
+            _ => throw new InvalidDataException(
+                "Invalid algorithm parameters.")
         };
 
         int expectedIvLength = header.Mode == CipherMode.ECB
